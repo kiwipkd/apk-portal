@@ -1,0 +1,95 @@
+// Mô tả cấu trúc cơ sở dữ liệu. Sau khi sửa file này, chạy:
+//   npm run db:migrate   (tạo bảng/cột mới trong database)
+// Tài liệu: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CategoryType {
+  APP
+  GAME
+}
+
+model Category {
+  id   Int          @id @default(autoincrement())
+  slug String       @unique
+  name String
+  type CategoryType @default(APP)
+  apps App[]
+
+  @@map("categories")
+}
+
+model Developer {
+  id      Int     @id @default(autoincrement())
+  slug    String  @unique
+  name    String
+  website String?
+  apps    App[]
+
+  @@map("developers")
+}
+
+model App {
+  id             Int       @id @default(autoincrement())
+  /// Tên gói Android, ví dụ "com.spotify.music". Dùng làm URL: /app/com.spotify.music
+  packageName    String    @unique @map("package_name")
+  name           String
+  /// Một câu giới thiệu ngắn, dùng cho thẻ meta description
+  summary        String
+  /// Mô tả dài, tự viết (không chép từ Google Play)
+  description    String
+  iconUrl        String?   @map("icon_url")
+  /// Điểm đánh giá 0–5
+  rating         Float?
+  ratingCount    Int?      @map("rating_count")
+  /// Ví dụ "1B+", "500M+"
+  installs       String?
+  contentRating  String?   @map("content_rating")
+  currentVersion String?   @map("current_version")
+  /// 0 = miễn phí
+  price          Float     @default(0)
+  isEditorChoice Boolean   @default(false) @map("is_editor_choice")
+  isPublished    Boolean   @default(true) @map("is_published")
+  categoryId     Int       @map("category_id")
+  category       Category  @relation(fields: [categoryId], references: [id])
+  developerId    Int       @map("developer_id")
+  developer      Developer @relation(fields: [developerId], references: [id])
+  screenshots    Screenshot[]
+  clicks         OutboundClick[]
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@index([categoryId])
+  @@index([developerId])
+  @@map("apps")
+}
+
+model Screenshot {
+  id    Int    @id @default(autoincrement())
+  appId Int    @map("app_id")
+  app   App    @relation(fields: [appId], references: [id], onDelete: Cascade)
+  url   String
+  order Int    @default(0)
+
+  @@index([appId])
+  @@map("screenshots")
+}
+
+/// Mỗi lần người dùng bấm "Tải trên Google Play" (qua /go/{package}) sẽ ghi một dòng
+model OutboundClick {
+  id        BigInt   @id @default(autoincrement())
+  appId     Int      @map("app_id")
+  app       App      @relation(fields: [appId], references: [id], onDelete: Cascade)
+  country   String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([appId, createdAt])
+  @@map("outbound_clicks")
+}
